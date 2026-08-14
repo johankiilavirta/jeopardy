@@ -42,6 +42,7 @@ import {
   nextClueFontSearch,
   REVEAL_ANSWER_GAP,
 } from './clueTextFit';
+import { splitPresenterClueText } from './cluePresenter';
 
 /** Horizontal drag (px) past which a release commits the judgement. */
 const SWIPE_THRESHOLD = 110;
@@ -200,6 +201,12 @@ export function ClueScreen({
   useEffect(() => {
     setActiveKeyboardType(keyboardType);
   }, [clue.id, keyboardType]);
+
+  const presentedClue = useMemo(
+    () => splitPresenterClueText(sanitizeText(clue.text)),
+    [clue.text],
+  );
+  const displayedClueText = presentedClue.clueText.toUpperCase();
 
   // Normal clues retain the current 26px typography. Only a measured
   // overflow shrinks; the hidden answer measurement is used when composing
@@ -967,7 +974,7 @@ export function ClueScreen({
                     allowFontScaling={false}
                     onTextLayout={handleClueTextLines}
                   >
-                    {sanitizeText(clue.text).toUpperCase()}
+                    {displayedClueText}
                   </Text>
                 </View>
               </>
@@ -982,6 +989,21 @@ export function ClueScreen({
                   : 0,
               }}
             >
+              {presentedClue.presenter && (
+                <View style={styles.presenterWrap}>
+                  <View style={styles.presenterBadge}>
+                    <Text
+                      style={styles.presenterText}
+                      numberOfLines={2}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.7}
+                      allowFontScaling={false}
+                    >
+                      {presentedClue.presenter.toUpperCase()}:
+                    </Text>
+                  </View>
+                </View>
+              )}
               <Text
                 key={`${fitKey}:${clueFontSize}`}
                 ref={clueTextRef}
@@ -994,7 +1016,7 @@ export function ClueScreen({
                 allowFontScaling={false}
                 onLayout={handleClueTextLayout}
               >
-                {sanitizeText(clue.text).toUpperCase()}
+                {displayedClueText}
               </Text>
 
               {/* The reveal: correct answer in gold under the clue text. */}
@@ -1236,6 +1258,28 @@ const styles = StyleSheet.create({
     right: 12,
     opacity: 0,
     alignItems: 'center',
+  },
+  presenterWrap: {
+    position: 'absolute',
+    bottom: '100%',
+    left: -400,
+    right: -400,
+    marginBottom: 12,
+    alignItems: 'center',
+  },
+  presenterBadge: {
+    maxWidth: '80%',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    backgroundColor: colors.cellRecessed,
+  },
+  presenterText: {
+    fontFamily: typeTokens.ui700,
+    fontSize: 16,
+    lineHeight: 22,
+    letterSpacing: 0.7,
+    color: colors.gold,
+    textAlign: 'center',
   },
   clueText: {
     fontFamily: typeTokens.ui500,
