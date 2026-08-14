@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -10,12 +11,14 @@ import {
   Animated,
   Easing,
   PanResponder,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
   type LayoutChangeEvent,
+  type TextLayoutEvent,
 } from 'react-native';
 import type { ActiveClue } from '../../src/types';
 import type { CellRect } from '../components/BoardCell';
@@ -35,7 +38,8 @@ import {
   clueHeightAvailableForReveal,
   clueLineHeight,
   DEFAULT_CLUE_FONT_SIZE,
-  nextFittedClueFontSize,
+  initialClueFontSearch,
+  nextClueFontSearch,
   REVEAL_ANSWER_GAP,
 } from './clueTextFit';
 
@@ -203,44 +207,61 @@ export function ClueScreen({
   const [bodyHeight, setBodyHeight] = useState(0);
   const [bodyWidth, setBodyWidth] = useState(0);
   const [answerMeasureHeight, setAnswerMeasureHeight] = useState(0);
+  const fitKey = `${clue.id}:${bodyHeight}:${bodyWidth}:${answerMeasureHeight}`;
   const [clueMeasurement, setClueMeasurement] = useState<{
+    fitKey: string;
     fontSize: number;
     height: number;
   } | null>(null);
-  const [clueFontSize, setClueFontSize] = useState(DEFAULT_CLUE_FONT_SIZE);
-  const revealVisible = reveal != null;
-  // The clue owns the whole body while players are reading it. Only reserve
-  // room for the answer once the reveal is actually present; doing so early
-  // made long presenter clues needlessly tiny throughout gameplay.
-  const availableClueHeight = revealVisible
-    ? clueHeightAvailableForReveal(bodyHeight, answerMeasureHeight)
-    : bodyHeight;
+  const [clueFit, setClueFit] = useState(() => ({
+    fitKey,
+    search: initialClueFontSearch(),
+  }));
+  const activeFit = clueFit.fitKey === fitKey
+    ? clueFit.search
+    : initialClueFontSearch();
+  const clueFontSize = activeFit.fontSize;
+  const clueFitReady = isFinalWagerPhase || (
+    clueFit.fitKey === fitKey && clueFit.search.settled
+  );
+  // Always choose the reveal-safe size before showing the clue. Reveal state
+  // is deliberately absent: the chosen typography must remain frozen when
+  // the gold answer appears.
+  const availableClueHeight = clueHeightAvailableForReveal(
+    bodyHeight,
+    answerMeasureHeight,
+  );
 
-  useEffect(() => {
-    setClueFontSize(DEFAULT_CLUE_FONT_SIZE);
-  }, [clue.id, bodyHeight, bodyWidth, answerMeasureHeight]);
+  useLayoutEffect(() => {
+    setClueFit(current => current.fitKey === fitKey
+      ? current
+      : { fitKey, search: initialClueFontSearch() });
+  }, [fitKey]);
 
-  // Undoing a reveal gives the clue its full reading area back, so restart
-  // from the normal size and let measurement choose the largest fitting size.
-  useEffect(() => {
-    if (!revealVisible) setClueFontSize(DEFAULT_CLUE_FONT_SIZE);
-  }, [revealVisible]);
-
-  // Fit only against a measurement produced by the currently rendered font.
-  // The Text is keyed by candidate size below so adjacent sizes still get a
-  // fresh layout event when their rounded bounds happen to be identical.
-  useEffect(() => {
+  // Search the integer font range in a few hidden layout passes. Measurements
+  // are tagged with both the geometry and candidate size so stale native
+  // events cannot settle a new clue or window size incorrectly.
+  useLayoutEffect(() => {
     if (
       isFinalWagerPhase ||
       bodyHeight <= 0 ||
       answerMeasureHeight <= 0 ||
       clueMeasurement == null ||
+      clueMeasurement.fitKey !== fitKey ||
       clueMeasurement.fontSize !== clueFontSize ||
       clueMeasurement.height <= 0
     ) return;
-    setClueFontSize(current =>
-      nextFittedClueFontSize(current, clueMeasurement.height, availableClueHeight),
-    );
+    setClueFit(current => {
+      if (current.fitKey !== fitKey || current.search.fontSize !== clueFontSize) {
+        return current;
+      }
+      const search = nextClueFontSearch(
+        current.search,
+        clueMeasurement.height,
+        availableClueHeight,
+      );
+      return search === current.search ? current : { fitKey, search };
+    });
   }, [
     answerMeasureHeight,
     availableClueHeight,
@@ -257,13 +278,28 @@ export function ClueScreen({
     setBodyWidth(current => current === nextWidth ? current : nextWidth);
   }, []);
 
-  const handleClueTextLayout = useCallback((event: LayoutChangeEvent) => {
-    const renderedHeight = Math.ceil(event.nativeEvent.layout.height);
+  const recordClueMeasurement = useCallback((renderedHeight: number) => {
     setClueMeasurement(current =>
-      current?.fontSize === clueFontSize && current.height === renderedHeight
+      current?.fitKey === fitKey &&
+      current.fontSize === clueFontSize &&
+      current.height === renderedHeight
         ? current
-        : { fontSize: clueFontSize, height: renderedHeight },
+        : { fitKey, fontSize: clueFontSize, height: renderedHeight },
     );
+  }, [clueFontSize, fitKey]);
+
+  const handleClueTextLines = useCallback((event: TextLayoutEvent) => {
+    const { lines } = event.nativeEvent;
+    if (lines.length === 0) return;
+    const lineBoxHeight = lines.length * clueLineHeight(clueFontSize);
+    const nativeHeight = Math.max(...lines.map(line => line.y + line.height));
+    recordClueMeasurement(Math.ceil(Math.max(lineBoxHeight, nativeHeight)));
+  }, [clueFontSize, recordClueMeasurement]);
+
+  const handleClueTextLayout = useCallback((event: LayoutChangeEvent) => {
+    if (Platform.OS === 'web') {
+      recordClueMeasurement(Math.ceil(event.nativeEvent.layout.height));
+    }
     if (!onClueTextLayout) return;
     requestAnimationFrame(() => {
       rootRef.current?.measureInWindow((rootX, rootY) => {
@@ -277,7 +313,7 @@ export function ClueScreen({
         });
       });
     });
-  }, [clueFontSize, onClueTextLayout]);
+  }, [onClueTextLayout, recordClueMeasurement]);
 
   const revealAnim = useRef(new Animated.Value(0)).current;
 
@@ -896,39 +932,58 @@ export function ClueScreen({
             </Text>
           </Animated.View>
 
-          <View
-            style={[styles.body, !contentVisible && { opacity: 0 }]}
-            onLayout={handleBodyLayout}
-          >
+          <View style={styles.body} onLayout={handleBodyLayout}>
             {!isFinalWagerPhase && (
-              <View
-                pointerEvents="none"
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-                style={styles.answerMeasure}
-              >
-                <Text
-                  style={styles.revealAnswer}
-                  allowFontScaling={false}
-                  onLayout={event => {
-                    const measured = Math.ceil(event.nativeEvent.layout.height);
-                    setAnswerMeasureHeight(current => current === measured ? current : measured);
-                  }}
+              <>
+                <View
+                  pointerEvents="none"
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={styles.answerMeasure}
                 >
-                  {sanitizeText(clue.answer).toUpperCase()}
-                </Text>
-              </View>
+                  <Text
+                    style={styles.revealAnswer}
+                    allowFontScaling={false}
+                    onLayout={event => {
+                      const measured = Math.ceil(event.nativeEvent.layout.height);
+                      setAnswerMeasureHeight(current => current === measured ? current : measured);
+                    }}
+                  >
+                    {sanitizeText(clue.answer).toUpperCase()}
+                  </Text>
+                </View>
+                <View
+                  pointerEvents="none"
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={styles.clueMeasure}
+                >
+                  <Text
+                    key={`measure:${fitKey}:${clueFontSize}`}
+                    style={[
+                      styles.clueText,
+                      { fontSize: clueFontSize, lineHeight: clueLineHeight(clueFontSize) },
+                    ]}
+                    allowFontScaling={false}
+                    onTextLayout={handleClueTextLines}
+                  >
+                    {sanitizeText(clue.text).toUpperCase()}
+                  </Text>
+                </View>
+              </>
             )}
             <Animated.View
               style={{
                 transform: [{ translateY: clueRise }, { scale: clueScale }],
                 alignItems: 'center',
                 position: 'relative',
-                opacity: clueTextOpacity ?? 1,
+                opacity: contentVisible && (Platform.OS === 'web' || clueFitReady)
+                  ? (clueTextOpacity ?? 1)
+                  : 0,
               }}
             >
               <Text
-                key={`${clue.id}:${clueFontSize}`}
+                key={`${fitKey}:${clueFontSize}`}
                 ref={clueTextRef}
                 style={[
                   styles.clueText,
@@ -1169,6 +1224,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   answerMeasure: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    opacity: 0,
+    alignItems: 'center',
+  },
+  clueMeasure: {
     position: 'absolute',
     left: 12,
     right: 12,

@@ -3,7 +3,9 @@ import {
   clueHeightAvailableForReveal,
   clueLineHeight,
   DEFAULT_CLUE_FONT_SIZE,
+  initialClueFontSearch,
   MIN_CLUE_FONT_SIZE,
+  nextClueFontSearch,
   nextFittedClueFontSize,
 } from '../../ui/screens/clueTextFit.js';
 
@@ -21,6 +23,31 @@ describe('clue text fitting', () => {
     expect(nextFittedClueFontSize(16, 500, 50)).toBe(15);
     expect(nextFittedClueFontSize(9, 500, 50)).toBe(MIN_CLUE_FONT_SIZE);
     expect(nextFittedClueFontSize(MIN_CLUE_FONT_SIZE, 500, 50)).toBe(MIN_CLUE_FONT_SIZE);
+  });
+
+  it('finds the largest fitting size in a few bounded layout passes', () => {
+    let search = initialClueFontSearch();
+    const measuredHeight = (fontSize: number) => fontSize >= 20 ? 180 : 120;
+    let passes = 0;
+
+    while (!search.settled && passes < 10) {
+      search = nextClueFontSearch(search, measuredHeight(search.fontSize), 120);
+      passes += 1;
+    }
+
+    expect(search.fontSize).toBe(19);
+    expect(search.settled).toBe(true);
+    expect(passes).toBeLessThanOrEqual(6);
+  });
+
+  it('settles at the emergency minimum when even it overflows', () => {
+    let search = initialClueFontSearch();
+    for (let pass = 0; pass < 10 && !search.settled; pass += 1) {
+      search = nextClueFontSearch(search, 500, 20);
+    }
+
+    expect(search.fontSize).toBe(MIN_CLUE_FONT_SIZE);
+    expect(search.settled).toBe(true);
   });
 
   it('reserves the answer below a centered clue on both sides of its center', () => {
