@@ -54,6 +54,10 @@ describe('clue text fitting', () => {
     expect(clueHeightAvailableForReveal(300, 40)).toBe(164);
   });
 
+  it('uses available bottom card padding without crossing the card edge', () => {
+    expect(clueHeightAvailableForReveal(300, 40, 24)).toBe(212);
+  });
+
   it('keeps line height proportional to the fitted font', () => {
     expect(clueLineHeight(26)).toBe(38);
     expect(clueLineHeight(20)).toBe(29);

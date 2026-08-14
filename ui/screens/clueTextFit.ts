@@ -98,14 +98,20 @@ export function nextClueFontSearch(
 }
 
 /** The clue remains vertically centered while the answer appears below it,
- *  so the reveal needs matching clearance above and below that center line. */
+ *  so the reveal needs matching clearance above and below that center line.
+ *  The optional allowance exposes card padding below the measured body that
+ *  the answer can safely occupy without crossing the clipped card edge. */
 export function clueHeightAvailableForReveal(
   bodyHeight: number,
   answerHeight: number,
+  revealBottomAllowance = 0,
 ): number {
-  return Math.max(
-    DEFAULT_CLUE_LINE_HEIGHT,
-    bodyHeight - 2 * (REVEAL_ANSWER_GAP + answerHeight),
+  return Math.min(
+    bodyHeight,
+    Math.max(
+      DEFAULT_CLUE_LINE_HEIGHT,
+      bodyHeight + 2 * revealBottomAllowance - 2 * (REVEAL_ANSWER_GAP + answerHeight),
+    ),
   );
 }
 

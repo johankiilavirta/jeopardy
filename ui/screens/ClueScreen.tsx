@@ -87,6 +87,11 @@ export const CARD_BOTTOM_MARGIN = 44;
  *  1 - 2 * this. */
 export const CARD_H_PAD = '5%';
 
+/** Most of the card's bottom padding remains usable by the answer reveal.
+ * Keep a few pixels of safety inside the clipped card edge. */
+const CARD_VERTICAL_PADDING = 28;
+const REVEAL_BOTTOM_ALLOWANCE = CARD_VERTICAL_PADDING - 4;
+
 interface RevealInfo {
   /** The clue's correct answer, shown on the card in gold. */
   correctAnswer: string;
@@ -237,6 +242,7 @@ export function ClueScreen({
   const availableClueHeight = clueHeightAvailableForReveal(
     bodyHeight,
     answerMeasureHeight,
+    REVEAL_BOTTOM_ALLOWANCE,
   );
 
   useLayoutEffect(() => {
@@ -1210,7 +1216,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.cell,
     paddingHorizontal: 36,
-    paddingVertical: 28,
+    paddingVertical: CARD_VERTICAL_PADDING,
   },
   header: {
     flexDirection: 'row',
@@ -1268,7 +1274,7 @@ const styles = StyleSheet.create({
     bottom: '100%',
     left: -400,
     right: -400,
-    marginBottom: 12,
+    marginBottom: 2,
     alignItems: 'center',
   },
   presenterText: {
