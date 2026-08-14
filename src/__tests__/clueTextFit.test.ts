@@ -17,8 +17,9 @@ describe('clue text fitting', () => {
     expect(nextFittedClueFontSize(DEFAULT_CLUE_FONT_SIZE, 240, 120)).toBe(25);
   });
 
-  it('never shrinks below the readable minimum', () => {
-    expect(nextFittedClueFontSize(17, 500, 50)).toBe(MIN_CLUE_FONT_SIZE);
+  it('can shrink past the old 16px floor but stops at the emergency minimum', () => {
+    expect(nextFittedClueFontSize(16, 500, 50)).toBe(15);
+    expect(nextFittedClueFontSize(9, 500, 50)).toBe(MIN_CLUE_FONT_SIZE);
     expect(nextFittedClueFontSize(MIN_CLUE_FONT_SIZE, 500, 50)).toBe(MIN_CLUE_FONT_SIZE);
   });
 

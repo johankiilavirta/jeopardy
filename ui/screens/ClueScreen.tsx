@@ -198,12 +198,15 @@ export function ClueScreen({
   }, [clue.id, keyboardType]);
 
   // Normal clues retain the current 26px typography. Only a measured
-  // overflow shrinks, and the hidden answer measurement reserves the room
-  // that the gold reveal will occupy below the still-centered clue.
+  // overflow shrinks; the hidden answer measurement is used when composing
+  // the clue and gold answer during the reveal.
   const [bodyHeight, setBodyHeight] = useState(0);
   const [bodyWidth, setBodyWidth] = useState(0);
   const [answerMeasureHeight, setAnswerMeasureHeight] = useState(0);
-  const [renderedClueHeight, setRenderedClueHeight] = useState(0);
+  const [clueMeasurement, setClueMeasurement] = useState<{
+    fontSize: number;
+    height: number;
+  } | null>(null);
   const [clueFontSize, setClueFontSize] = useState(DEFAULT_CLUE_FONT_SIZE);
   const availableClueHeight = clueHeightAvailableForReveal(
     bodyHeight,
@@ -214,27 +217,28 @@ export function ClueScreen({
     setClueFontSize(DEFAULT_CLUE_FONT_SIZE);
   }, [clue.id, bodyHeight, bodyWidth, answerMeasureHeight]);
 
-  // Layout events can arrive before the body and hidden-answer measurements
-  // have made it through React state. Retain the clue height and re-run the
-  // fit as each measurement settles instead of depending on another text
-  // layout event (Expo Web does not emit one merely because the callback's
-  // closure changed).
+  // Fit only against a measurement produced by the currently rendered font.
+  // The Text is keyed by candidate size below so adjacent sizes still get a
+  // fresh layout event when their rounded bounds happen to be identical.
   useEffect(() => {
     if (
       isFinalWagerPhase ||
       bodyHeight <= 0 ||
       answerMeasureHeight <= 0 ||
-      renderedClueHeight <= 0
+      clueMeasurement == null ||
+      clueMeasurement.fontSize !== clueFontSize ||
+      clueMeasurement.height <= 0
     ) return;
     setClueFontSize(current =>
-      nextFittedClueFontSize(current, renderedClueHeight, availableClueHeight),
+      nextFittedClueFontSize(current, clueMeasurement.height, availableClueHeight),
     );
   }, [
     answerMeasureHeight,
     availableClueHeight,
     bodyHeight,
+    clueMeasurement,
+    clueFontSize,
     isFinalWagerPhase,
-    renderedClueHeight,
   ]);
 
   const handleBodyLayout = useCallback((event: LayoutChangeEvent) => {
@@ -246,7 +250,11 @@ export function ClueScreen({
 
   const handleClueTextLayout = useCallback((event: LayoutChangeEvent) => {
     const renderedHeight = Math.ceil(event.nativeEvent.layout.height);
-    setRenderedClueHeight(current => current === renderedHeight ? current : renderedHeight);
+    setClueMeasurement(current =>
+      current?.fontSize === clueFontSize && current.height === renderedHeight
+        ? current
+        : { fontSize: clueFontSize, height: renderedHeight },
+    );
     if (!onClueTextLayout) return;
     requestAnimationFrame(() => {
       rootRef.current?.measureInWindow((rootX, rootY) => {
@@ -260,7 +268,7 @@ export function ClueScreen({
         });
       });
     });
-  }, [onClueTextLayout]);
+  }, [clueFontSize, onClueTextLayout]);
 
   const revealAnim = useRef(new Animated.Value(0)).current;
 
@@ -289,7 +297,6 @@ export function ClueScreen({
     inputRange: [0, 1],
     outputRange: [24, 0],
   });
-
   // An empty keyboard can be dismissed temporarily and summoned again while
   // time remains. Only a swipe-down with typed text locks an answer.
   // `dismissed` resets whenever `showKeyboard` drops (lock, phase change,
@@ -912,6 +919,7 @@ export function ClueScreen({
               }}
             >
               <Text
+                key={`${clue.id}:${clueFontSize}`}
                 ref={clueTextRef}
                 style={[
                   styles.clueText,

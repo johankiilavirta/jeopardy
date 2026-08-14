@@ -1,6 +1,10 @@
 export const DEFAULT_CLUE_FONT_SIZE = 26;
 export const DEFAULT_CLUE_LINE_HEIGHT = 38;
-export const MIN_CLUE_FONT_SIZE = 16;
+// Presenter/video clues frequently include a long speaker direction before an
+// already-long clue. 16px was only a readability preference, but treating it
+// as a hard floor left those clues visibly overflowing the card. Keep a small
+// emergency floor for pathological data while allowing the fitter to finish.
+export const MIN_CLUE_FONT_SIZE = 8;
 export const REVEAL_ANSWER_GAP = 28;
 
 /** The clue remains vertically centered while the answer appears below it,
