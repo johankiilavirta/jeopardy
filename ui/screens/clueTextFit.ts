@@ -115,21 +115,6 @@ export function clueHeightAvailableForReveal(
   );
 }
 
-/** Return the next font size only when the rendered clue truly overflows.
- *  Step down one pixel per layout pass: a proportional jump can overshoot
- *  badly once the smaller text reflows onto fewer lines. */
-export function nextFittedClueFontSize(
-  currentSize: number,
-  renderedHeight: number,
-  availableHeight: number,
-): number {
-  if (renderedHeight <= availableHeight || currentSize <= MIN_CLUE_FONT_SIZE) {
-    return currentSize;
-  }
-
-  return Math.max(MIN_CLUE_FONT_SIZE, currentSize - 1);
-}
-
 export function clueLineHeight(fontSize: number): number {
   return Math.round(DEFAULT_CLUE_LINE_HEIGHT * fontSize / DEFAULT_CLUE_FONT_SIZE);
 }

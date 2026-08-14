@@ -6,25 +6,9 @@ import {
   initialClueFontSearch,
   MIN_CLUE_FONT_SIZE,
   nextClueFontSearch,
-  nextFittedClueFontSize,
 } from '../../ui/screens/clueTextFit.js';
 
 describe('clue text fitting', () => {
-  it('keeps the existing font size when the clue fits', () => {
-    expect(nextFittedClueFontSize(DEFAULT_CLUE_FONT_SIZE, 150, 150)).toBe(26);
-    expect(nextFittedClueFontSize(DEFAULT_CLUE_FONT_SIZE, 100, 150)).toBe(26);
-  });
-
-  it('shrinks only an overflowing clue', () => {
-    expect(nextFittedClueFontSize(DEFAULT_CLUE_FONT_SIZE, 240, 120)).toBe(25);
-  });
-
-  it('can shrink past the old 16px floor but stops at the emergency minimum', () => {
-    expect(nextFittedClueFontSize(16, 500, 50)).toBe(15);
-    expect(nextFittedClueFontSize(9, 500, 50)).toBe(MIN_CLUE_FONT_SIZE);
-    expect(nextFittedClueFontSize(MIN_CLUE_FONT_SIZE, 500, 50)).toBe(MIN_CLUE_FONT_SIZE);
-  });
-
   it('finds the largest fitting size in a few bounded layout passes', () => {
     let search = initialClueFontSearch();
     const measuredHeight = (fontSize: number) => fontSize >= 20 ? 180 : 120;
