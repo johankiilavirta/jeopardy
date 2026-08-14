@@ -208,14 +208,23 @@ export function ClueScreen({
     height: number;
   } | null>(null);
   const [clueFontSize, setClueFontSize] = useState(DEFAULT_CLUE_FONT_SIZE);
-  const availableClueHeight = clueHeightAvailableForReveal(
-    bodyHeight,
-    answerMeasureHeight,
-  );
+  const revealVisible = reveal != null;
+  // The clue owns the whole body while players are reading it. Only reserve
+  // room for the answer once the reveal is actually present; doing so early
+  // made long presenter clues needlessly tiny throughout gameplay.
+  const availableClueHeight = revealVisible
+    ? clueHeightAvailableForReveal(bodyHeight, answerMeasureHeight)
+    : bodyHeight;
 
   useEffect(() => {
     setClueFontSize(DEFAULT_CLUE_FONT_SIZE);
   }, [clue.id, bodyHeight, bodyWidth, answerMeasureHeight]);
+
+  // Undoing a reveal gives the clue its full reading area back, so restart
+  // from the normal size and let measurement choose the largest fitting size.
+  useEffect(() => {
+    if (!revealVisible) setClueFontSize(DEFAULT_CLUE_FONT_SIZE);
+  }, [revealVisible]);
 
   // Fit only against a measurement produced by the currently rendered font.
   // The Text is keyed by candidate size below so adjacent sizes still get a
