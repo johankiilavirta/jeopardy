@@ -991,17 +991,21 @@ export function ClueScreen({
             >
               {presentedClue.presenter && (
                 <View style={styles.presenterWrap}>
-                  <View style={styles.presenterBadge}>
-                    <Text
-                      style={styles.presenterText}
-                      numberOfLines={2}
-                      adjustsFontSizeToFit
-                      minimumFontScale={0.7}
-                      allowFontScaling={false}
-                    >
-                      {presentedClue.presenter.toUpperCase()}:
-                    </Text>
-                  </View>
+                  <Text
+                    style={[
+                      styles.presenterText,
+                      {
+                        fontSize: clueFontSize,
+                        lineHeight: clueLineHeight(clueFontSize),
+                      },
+                    ]}
+                    numberOfLines={2}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.7}
+                    allowFontScaling={false}
+                  >
+                    {presentedClue.presenter.toUpperCase()} PRESENTS CLUE
+                  </Text>
                 </View>
               )}
               <Text
@@ -1267,18 +1271,12 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     alignItems: 'center',
   },
-  presenterBadge: {
-    maxWidth: '80%',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    backgroundColor: colors.cellRecessed,
-  },
   presenterText: {
-    fontFamily: typeTokens.ui700,
-    fontSize: 16,
-    lineHeight: 22,
-    letterSpacing: 0.7,
-    color: colors.gold,
+    maxWidth: '80%',
+    fontFamily: typeTokens.ui500,
+    letterSpacing: 0.5,
+    color: colors.categoryText,
+    opacity: 0.68,
     textAlign: 'center',
   },
   clueText: {
